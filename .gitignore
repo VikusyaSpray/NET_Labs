@@ -1,0 +1,68 @@
+# ==========================================
+# .NET & Visual Studio build artifacts
+# ==========================================
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa]rm/
+[Aa]rm64/
+bld/
+[Ll]og/
+[Ll]ogs/
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+
+# Visual Studio, JetBrains Rider, VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.userosv
+*.suo
+*.userprefs
+*.pidb
+*.booproj
+*.sln.docstates
+*.VC.db
+*.VC.opendb
+_ReSharper*/
+
+# NuGet
+*.nuget.props
+*.nuget.targets
+project.lock.json
+project.assets.json
+*.nuget.cache
+packages/
+*.nupkg
+
+# ==========================================
+# Документи, звіти, методички та скріншоти
+# (не потрібні для збірки та запуску програми)
+# ==========================================
+*.doc
+*.docx
+*.pdf
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+*.txt
+*.png
+*.jpg
+*.jpeg
+Пояснення_*
+!README.md
+
+# ==========================================
+# Системні та тимчасові файли ОС
+# ==========================================
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+.DS_Store
+*.tmp
+*~
