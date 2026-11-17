@@ -1,0 +1,65 @@
+﻿[
+  {
+    "Product": "Миша Logitech G102 Lightsync",
+    "Category": "Аксесуари",
+    "Status": "В наявності",
+    "CheapestShop": "ЦифраПлюс",
+    "BestPrice": 1099
+  },
+  {
+    "Product": "Навушники Sony WH-CH520",
+    "Category": "Аксесуари",
+    "Status": "В наявності",
+    "CheapestShop": "ТехноМаркет",
+    "BestPrice": 1999
+  },
+  {
+    "Product": "Павербанк Baseus 20000mAh",
+    "Category": "Аксесуари",
+    "Status": "В наявності",
+    "CheapestShop": "Електросвіт",
+    "BestPrice": 1350
+  },
+  {
+    "Product": "Ноутбук Apple MacBook Air M3",
+    "Category": "Ноутбуки",
+    "Status": "В наявності",
+    "CheapestShop": "Електросвіт",
+    "BestPrice": 52999
+  },
+  {
+    "Product": "Ноутбук ASUS VivoBook 15",
+    "Category": "Ноутбуки",
+    "Status": "В наявності",
+    "CheapestShop": "ЦифраПлюс",
+    "BestPrice": 24999
+  },
+  {
+    "Product": "Ноутбук Lenovo IdeaPad Slim 5",
+    "Category": "Ноутбуки",
+    "Status": "В наявності",
+    "CheapestShop": "Електросвіт",
+    "BestPrice": 29200
+  },
+  {
+    "Product": "Смартфон iPhone 16 Pro Max",
+    "Category": "Смартфони",
+    "Status": "немає в наявності",
+    "CheapestShop": "немає в наявності",
+    "BestPrice": null
+  },
+  {
+    "Product": "Смартфон Samsung Galaxy S24",
+    "Category": "Смартфони",
+    "Status": "В наявності",
+    "CheapestShop": "ЦифраПлюс",
+    "BestPrice": 34999
+  },
+  {
+    "Product": "Смартфон Xiaomi Redmi Note 13",
+    "Category": "Смартфони",
+    "Status": "В наявності",
+    "CheapestShop": "ТехноМаркет",
+    "BestPrice": 9499
+  }
+]
