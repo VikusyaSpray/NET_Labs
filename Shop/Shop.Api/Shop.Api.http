@@ -1,0 +1,11 @@
+@Shop.Api_HostAddress = http://localhost:5204
+
+GET {{Shop.Api_HostAddress}}/api/categories
+Accept: application/json
+
+###
+
+GET {{Shop.Api_HostAddress}}/api/products
+Accept: application/json
+
+###
