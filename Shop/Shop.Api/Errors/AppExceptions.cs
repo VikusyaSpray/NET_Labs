@@ -21,7 +21,14 @@ public class ConflictException : Exception
     }
 }
 
-// Знадобиться для правил предметної області в ПР №8
+public class ForbiddenException : Exception
+{
+    public ForbiddenException(string message)
+        : base(message)
+    {
+    }
+}
+
 public class BusinessRuleException : Exception
 {
     public BusinessRuleException(string message)

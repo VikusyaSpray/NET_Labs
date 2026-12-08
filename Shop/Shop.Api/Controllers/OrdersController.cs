@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Shop.Api.Auth;
 using Shop.Api.Dtos;
 using Shop.Api.Errors;
 using Shop.Api.Extensions;
@@ -10,6 +12,7 @@ namespace Shop.Api.Controllers;
 
 [ApiController]
 [Route("api/orders")]
+[Authorize]
 public class OrdersController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -23,61 +26,90 @@ public class OrdersController : ControllerBase
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedResult<OrderListItemDto>>> GetAll(
         [FromQuery] OrderQuery query,
         CancellationToken ct)
     {
-        IQueryable<Order> orders = _db.Orders.AsNoTracking();
+        var ownCustomerId = await GetOwnCustomerIdAsync(ct);
+        return await QueryOrdersAsync(query, ownCustomerId ?? query.CustomerId, ct);
+    }
 
-        if (query.Status is not null)
+    // GET /api/me/orders
+    [HttpGet("/api/me/orders")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PagedResult<OrderListItemDto>>> GetMine(
+        [FromQuery] OrderQuery query,
+        CancellationToken ct)
+    {
+        var customerId = await FindCurrentCustomerIdAsync(ct);
+        if (customerId is null)
         {
-            orders = orders.Where(o => o.Status == query.Status);
+            return new PagedResult<OrderListItemDto>([], query.Page, query.PageSize, 0);
         }
 
-        if (query.CustomerId is not null)
+        return await QueryOrdersAsync(query, customerId, ct);
+    }
+
+    // GET /api/customers/1/orders
+    [HttpGet("/api/customers/{customerId:int}/orders")]
+    [Authorize(Policy = Policies.StaffOnly)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<OrderListItemDto>>> GetByCustomer(
+        int customerId,
+        [FromQuery] OrderQuery query,
+        CancellationToken ct)
+    {
+        if (!await _db.Customers.AnyAsync(c => c.Id == customerId, ct))
         {
-            orders = orders.Where(o => o.CustomerId == query.CustomerId);
+            throw new NotFoundException("Клієнт", customerId);
         }
 
-        orders = query.Desc
-            ? orders.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
-            : orders.OrderBy(o => o.CreatedAt).ThenBy(o => o.Id);
-
-        return await orders
-            .Select(o => new OrderListItemDto(
-                o.Id,
-                o.Customer.FullName,
-                o.CreatedAt,
-                o.Status,
-                o.Items.Count,
-                o.Items.Sum(i => i.Quantity * i.UnitPrice)))
-            .ToPagedResultAsync(query, ct);
+        return await QueryOrdersAsync(query, customerId, ct);
     }
 
     // GET /api/orders/1
     [HttpGet("{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderDetailsDto>> GetById(int id, CancellationToken ct)
     {
-        return await LoadDetailsAsync(id, ct) ?? throw new NotFoundException("Замовлення", id);
+        var order = await LoadDetailsAsync(id, ct)
+            ?? throw new NotFoundException("Замовлення", id);
+
+        await EnsureOwnerAsync(order.CustomerId, ct);
+        return order;
     }
 
     // POST /api/orders
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderDetailsDto>> Create(CreateOrderDto dto, CancellationToken ct)
     {
-        if (!await _db.Customers.AnyAsync(c => c.Id == dto.CustomerId, ct))
+        var customerId = await GetOwnCustomerIdAsync(ct) ?? dto.CustomerId;
+        if (customerId is null)
         {
-            throw new NotFoundException("Клієнт", dto.CustomerId);
+            ModelState.AddModelError(nameof(dto.CustomerId), "Вкажіть клієнта");
+            return ValidationProblem();
+        }
+
+        if (!await _db.Customers.AnyAsync(c => c.Id == customerId, ct))
+        {
+            throw new NotFoundException("Клієнт", customerId);
         }
 
         var order = new Order
         {
-            CustomerId = dto.CustomerId,
+            CustomerId = customerId.Value,
             CreatedAt = DateTime.UtcNow,
             Status = OrderStatus.New,
         };
@@ -92,6 +124,8 @@ public class OrdersController : ControllerBase
     [HttpPost("{id:int}/items")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<OrderItemDto>> AddItem(
@@ -131,6 +165,8 @@ public class OrdersController : ControllerBase
     [HttpPut("{id:int}/items/{lineId:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> UpdateItem(
@@ -152,6 +188,8 @@ public class OrdersController : ControllerBase
     // DELETE /api/orders/1/items/5
     [HttpDelete("{id:int}/items/{lineId:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RemoveItem(int id, int lineId, CancellationToken ct)
@@ -166,31 +204,100 @@ public class OrdersController : ControllerBase
         return NoContent();
     }
 
-    // POST /api/orders/1/confirm — New → Confirmed
+    // POST /api/orders/1/confirm — New → Confirmed (Staff+)
     [HttpPost("{id:int}/confirm")]
+    [Authorize(Policy = Policies.StaffOnly)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> Confirm(int id, CancellationToken ct) =>
         ChangeStatusAsync(id, [OrderStatus.New], OrderStatus.Confirmed, ct);
 
-    // POST /api/orders/1/ship — Confirmed → Shipped
+    // POST /api/orders/1/ship — Confirmed → Shipped (Staff+)
     [HttpPost("{id:int}/ship")]
+    [Authorize(Policy = Policies.StaffOnly)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> Ship(int id, CancellationToken ct) =>
         ChangeStatusAsync(id, [OrderStatus.Confirmed], OrderStatus.Shipped, ct);
 
-    // POST /api/orders/1/cancel — New, Confirmed → Cancelled
+    // POST /api/orders/1/cancel — New, Confirmed → Cancelled (власник або Staff+)
     [HttpPost("{id:int}/cancel")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> Cancel(int id, CancellationToken ct) =>
         ChangeStatusAsync(id, [OrderStatus.New, OrderStatus.Confirmed], OrderStatus.Cancelled, ct);
 
     // ---- Допоміжні методи ----
+
+    private async Task<PagedResult<OrderListItemDto>> QueryOrdersAsync(
+        OrderQuery query,
+        int? customerId,
+        CancellationToken ct)
+    {
+        IQueryable<Order> orders = _db.Orders.AsNoTracking();
+
+        if (query.Status is not null)
+        {
+            orders = orders.Where(o => o.Status == query.Status);
+        }
+
+        if (customerId is not null)
+        {
+            orders = orders.Where(o => o.CustomerId == customerId);
+        }
+
+        orders = query.Desc
+            ? orders.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
+            : orders.OrderBy(o => o.CreatedAt).ThenBy(o => o.Id);
+
+        return await orders
+            .Select(o => new OrderListItemDto(
+                o.Id,
+                o.Customer.FullName,
+                o.CreatedAt,
+                o.Status,
+                o.Items.Count,
+                o.Items.Sum(i => i.Quantity * i.UnitPrice)))
+            .ToPagedResultAsync(query, ct);
+    }
+
+    private async Task<int?> FindCurrentCustomerIdAsync(CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        return await _db.Customers
+            .Where(c => c.UserId == userId)
+            .Select(c => (int?)c.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    private async Task<int?> GetOwnCustomerIdAsync(CancellationToken ct)
+    {
+        if (User.IsStaff())
+        {
+            return null;
+        }
+
+        return await FindCurrentCustomerIdAsync(ct)
+            ?? throw new ForbiddenException("Обліковий запис не має профілю клієнта");
+    }
+
+    private async Task EnsureOwnerAsync(int customerId, CancellationToken ct)
+    {
+        var ownCustomerId = await GetOwnCustomerIdAsync(ct);
+        if (ownCustomerId is not null && ownCustomerId != customerId)
+        {
+            throw new ForbiddenException("Замовлення належить іншому клієнту");
+        }
+    }
 
     private async Task<OrderDetailsDto?> LoadDetailsAsync(int id, CancellationToken ct)
     {
@@ -219,8 +326,11 @@ public class OrdersController : ControllerBase
 
     private async Task<Order> FindOrderAsync(int id, CancellationToken ct)
     {
-        return await _db.Orders.FindAsync([id], ct)
+        var order = await _db.Orders.FindAsync([id], ct)
             ?? throw new NotFoundException("Замовлення", id);
+
+        await EnsureOwnerAsync(order.CustomerId, ct);
+        return order;
     }
 
     private async Task<OrderItem> FindItemAsync(int orderId, int lineId, CancellationToken ct)

@@ -36,7 +36,7 @@ public class OrderQuery : PageQuery
 }
 
 public record CreateOrderDto(
-    [Range(1, int.MaxValue)] int CustomerId);
+    [Range(1, int.MaxValue)] int? CustomerId);
 
 public record AddOrderItemDto(
     [Range(1, int.MaxValue)] int ProductId,

@@ -24,6 +24,7 @@ public class AppExceptionHandler : IExceptionHandler
         var (status, title) = exception switch
         {
             NotFoundException => (StatusCodes.Status404NotFound, "Запис не знайдено"),
+            ForbiddenException => (StatusCodes.Status403Forbidden, "Доступ заборонено"),
             ConflictException => (StatusCodes.Status409Conflict, "Конфлікт зі станом даних"),
             BusinessRuleException => (StatusCodes.Status422UnprocessableEntity, "Порушено правило предметної області"),
             _ => (StatusCodes.Status500InternalServerError, "Внутрішня помилка сервера"),

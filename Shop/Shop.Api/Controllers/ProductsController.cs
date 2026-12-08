@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Shop.Api.Auth;
 using Shop.Api.Dtos;
 using Shop.Api.Errors;
 using Shop.Api.Extensions;
@@ -10,6 +12,7 @@ namespace Shop.Api.Controllers;
 
 [ApiController]
 [Route("api/products")]
+[Authorize(Policy = Policies.AdminOnly)]
 public class ProductsController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -21,6 +24,7 @@ public class ProductsController : ControllerBase
 
     // GET /api/products?categoryId=3&search=ноут&sortBy=price&desc=false&page=1&pageSize=10
     [HttpGet]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PagedResult<ProductListItemDto>>> GetAll(
@@ -63,6 +67,7 @@ public class ProductsController : ControllerBase
 
     // GET /api/products/1
     [HttpGet("{id:int}")]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProductDetailsDto>> GetById(int id, CancellationToken ct)
@@ -87,6 +92,7 @@ public class ProductsController : ControllerBase
 
     // GET /api/products/by-sku/AU-001
     [HttpGet("by-sku/{sku}")]
+    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProductDetailsDto>> GetBySku(string sku, CancellationToken ct)
@@ -113,6 +119,8 @@ public class ProductsController : ControllerBase
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ProductDetailsDto>> Create(SaveProductDto dto, CancellationToken ct)
@@ -157,6 +165,8 @@ public class ProductsController : ControllerBase
     [HttpPut("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(int id, SaveProductDto dto, CancellationToken ct)
@@ -189,6 +199,8 @@ public class ProductsController : ControllerBase
     // DELETE /api/products/1
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
